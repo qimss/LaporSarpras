@@ -65,6 +65,6 @@ export const runSeeder = async () => {
 };
 
 // Eksekusi otomatis jika dipanggil langsung via CLI
-if (process.argv[1].endsWith('seeders.js')) {
+if (process.argv[1]?.endsWith('seeders.js')) {
   runSeeder().then(() => process.exit(0));
 }

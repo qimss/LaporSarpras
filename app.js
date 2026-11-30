@@ -37,7 +37,9 @@ app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 
 // 3. Static Files (Uploads, Public)
-const uploadDir = path.join(__dirname, 'public', 'uploads');
+const uploadDir = process.env.VERCEL
+  ? path.join('/tmp', 'uploads')
+  : path.join(__dirname, 'public', 'uploads');
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }
@@ -55,6 +57,7 @@ app.use(
       maxAge: 24 * 60 * 60 * 1000, // 1 Hari
       httpOnly: true,
       sameSite: 'lax',
+      secure: Boolean(process.env.VERCEL),
     },
   })
 );
@@ -121,16 +124,18 @@ const startServer = async () => {
     console.warn('⚠️ Server tetap berjalan, namun koneksi database mengalami kendala.');
   }
 
-  // Aktifkan Task Scheduler (Cron 03.00 Pagi)
-  initCronJobs();
+  if (!process.env.VERCEL) {
+    // Aktifkan Task Scheduler (Cron 03.00 Pagi)
+    initCronJobs();
 
-  app.listen(PORT, () => {
-    console.log(`✅ Server Backend API berhasil berjalan aktif pada port ${PORT}!`);
-    console.log(`🌐 Base URL: http://localhost:${PORT}`);
-    console.log(`🌐 Base API: http://localhost:${PORT}/api`);
-    console.log(`👤 Auth Me:  http://localhost:${PORT}/api/auth/me`);
-    console.log('====================================================');
-  });
+    app.listen(PORT, () => {
+      console.log(`✅ Server Backend API berhasil berjalan aktif pada port ${PORT}!`);
+      console.log(`🌐 Base URL: http://localhost:${PORT}`);
+      console.log(`🌐 Base API: http://localhost:${PORT}/api`);
+      console.log(`👤 Auth Me:  http://localhost:${PORT}/api/auth/me`);
+      console.log('====================================================');
+    });
+  }
 };
 
 startServer();

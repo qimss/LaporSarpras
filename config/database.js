@@ -1,4 +1,5 @@
 import { Sequelize } from 'sequelize';
+import pg from 'pg';
 import dotenv from 'dotenv';
 
 dotenv.config();
@@ -13,6 +14,7 @@ if (databaseUrl) {
   const isCloudHost = !databaseUrl.includes('localhost') && !databaseUrl.includes('127.0.0.1');
   sequelizeInstance = new Sequelize(databaseUrl, {
     dialect: 'postgres',
+    dialectModule: pg,
     logging: false,
     dialectOptions: isCloudHost
       ? {
@@ -44,6 +46,7 @@ if (databaseUrl) {
     host: dbHost,
     port: Number(dbPort),
     dialect: dbDialect,
+    dialectModule: dbDialect === 'postgres' ? pg : undefined,
     logging: false,
     dialectOptions: (isProduction || isRemoteHost)
       ? {

@@ -1,6 +1,7 @@
 import { User, Report, EmergencyVerification, AIAnalysisResult, ReportStatusLog } from '../models/index.js';
 import aiService from '../services/aiService.js';
 import { Op } from 'sequelize';
+import { setAuthCookie, clearAuthCookie } from '../utils/sessionToken.js';
 
 // ==========================================
 // KONFIGURASI BATAS PERCOBAAN LOGIN (RATE LIMIT)
@@ -177,6 +178,7 @@ export class ApiController {
       };
 
       req.session.user = userData;
+      setAuthCookie(req, res, userData);
 
       return res.json({
         success: true,
@@ -197,6 +199,7 @@ export class ApiController {
   }
 
   static async logout(req, res) {
+    clearAuthCookie(req, res);
     req.session.destroy((err) => {
       if (err) {
         return res.status(500).json({ success: false, message: 'Gagal keluar sesi.' });

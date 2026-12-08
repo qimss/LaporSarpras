@@ -9,6 +9,7 @@ import fs from 'fs';
 import { testConnection } from './config/database.js';
 import { initCronJobs } from './config/cron.js';
 import apiRoutes from './routes/api.js';
+import { restoreSessionFromCookie } from './utils/sessionToken.js';
 
 dotenv.config();
 
@@ -57,10 +58,13 @@ app.use(
       maxAge: 24 * 60 * 60 * 1000, // 1 Hari
       httpOnly: true,
       sameSite: 'lax',
-      secure: Boolean(process.env.VERCEL),
+      secure: 'auto',
     },
   })
 );
+
+// Pulihkan sesi dari signed cookie stateless (tahan Vercel serverless & server restart)
+app.use(restoreSessionFromCookie);
 
 // 5. REST API Routes
 app.use('/api', apiRoutes);

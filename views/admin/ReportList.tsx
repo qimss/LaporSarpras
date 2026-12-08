@@ -7,9 +7,10 @@ interface ReportListProps {
   reports: Report[];
   onRefresh: () => void;
   onViewTracking: (ticketNumber: string) => void;
+  onNotify?: (msg: string, type?: 'success' | 'error' | 'warning') => void;
 }
 
-export function ReportList({ reports, onRefresh, onViewTracking }: ReportListProps) {
+export function ReportList({ reports, onRefresh, onViewTracking, onNotify }: ReportListProps) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [updatingId, setUpdatingId] = useState<number | null>(null);
@@ -30,12 +31,13 @@ export function ReportList({ reports, onRefresh, onViewTracking }: ReportListPro
     try {
       const res = await api.updateReportStatus(reportId, status);
       if (res.success) {
+        onNotify?.(res.message || `Status laporan diubah menjadi '${status}'.`, 'success');
         onRefresh();
       } else {
-        alert(res.message);
+        onNotify?.(res.message || 'Gagal memperbarui status laporan.', 'error');
       }
     } catch (err: any) {
-      alert(err.message);
+      onNotify?.(err.message || 'Terjadi kesalahan server.', 'error');
     } finally {
       setUpdatingId(null);
     }

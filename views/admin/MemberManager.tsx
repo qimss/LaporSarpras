@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 
 interface MemberItem {
   user_id: number;
@@ -17,6 +18,8 @@ export const MemberManager: React.FC<MemberManagerProps> = ({ onNotify }) => {
   const [loading, setLoading] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<MemberItem | null>(null);
+  const [deleting, setDeleting] = useState<boolean>(false);
 
   const [nim, setNim] = useState<string>('');
   const [namaLengkap, setNamaLengkap] = useState<string>('');
@@ -117,14 +120,11 @@ export const MemberManager: React.FC<MemberManagerProps> = ({ onNotify }) => {
     }
   };
 
-  const handleDelete = async (member: MemberItem) => {
-    const confirmed = window.confirm(
-      `Hapus anggota "${member.nama_lengkap}" (${member.nim})?`
-    );
-    if (!confirmed) return;
-
+  const executeDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      const res = await fetch(`/api/users/${member.user_id}`, {
+      const res = await fetch(`/api/users/${deleteTarget.user_id}`, {
         method: 'DELETE',
         credentials: 'include',
       });
@@ -135,13 +135,16 @@ export const MemberManager: React.FC<MemberManagerProps> = ({ onNotify }) => {
         return;
       }
 
-      if (editingId === member.user_id) {
+      if (editingId === deleteTarget.user_id) {
         resetForm();
       }
-      onNotify?.(`Anggota "${member.nama_lengkap}" berhasil dihapus.`, 'success');
+      onNotify?.(`Anggota "${deleteTarget.nama_lengkap}" berhasil dihapus.`, 'success');
+      setDeleteTarget(null);
       await fetchMembers();
     } catch {
       onNotify?.('Gagal terhubung ke server.', 'error');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -382,7 +385,7 @@ export const MemberManager: React.FC<MemberManagerProps> = ({ onNotify }) => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleDelete(m)}
+                      onClick={() => setDeleteTarget(m)}
                       style={{
                         padding: '6px 11px',
                         borderRadius: '8px',
@@ -403,6 +406,21 @@ export const MemberManager: React.FC<MemberManagerProps> = ({ onNotify }) => {
           </table>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        variant="danger"
+        title="Hapus Anggota"
+        message={
+          deleteTarget
+            ? `Hapus anggota "${deleteTarget.nama_lengkap}" (${deleteTarget.nim}) dari sistem?`
+            : ''
+        }
+        confirmLabel="Ya, Hapus"
+        loading={deleting}
+        onConfirm={executeDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 };

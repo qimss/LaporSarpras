@@ -2,34 +2,34 @@ import { useState } from 'react';
 import { api } from '../services/api';
 import { Report } from '../types';
 import { PhotoPreviewButton } from '../components/PhotoPreviewModal';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 
 interface TriagePanelProps {
   emergencyList: Report[];
   onRefresh: () => void;
+  onNotify?: (msg: string, type?: 'success' | 'error' | 'warning') => void;
 }
 
-export function TriagePanel({ emergencyList, onRefresh }: TriagePanelProps) {
+export function TriagePanel({ emergencyList, onRefresh, onNotify }: TriagePanelProps) {
   const [loadingId, setLoadingId] = useState<number | null>(null);
+  const [pendingAction, setPendingAction] = useState<{ reportId: number; action: 'verify' | 'downgrade' } | null>(null);
 
-  async function handleTriage(reportId: number, action: 'verify' | 'downgrade') {
-    const confirmation = window.confirm(
-      action === 'verify'
-        ? 'Verifikasi laporan ini sebagai KONDISI DARURAT (SLA 1-2 Jam)?'
-        : 'Turunkan laporan ini menjadi prioritas REGULER?'
-    );
-    if (!confirmation) return;
+  async function executeTriage() {
+    if (!pendingAction) return;
+    const { reportId, action } = pendingAction;
 
     setLoadingId(reportId);
     try {
       const res = await api.triageEmergency(reportId, action);
       if (res.success) {
-        alert(res.message);
+        onNotify?.(res.message || 'Status triage berhasil diperbarui.', 'success');
+        setPendingAction(null);
         onRefresh();
       } else {
-        alert(res.message || 'Gagal memproses triage.');
+        onNotify?.(res.message || 'Gagal memproses triage.', 'error');
       }
     } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan server.');
+      onNotify?.(err.message || 'Terjadi kesalahan server.', 'error');
     } finally {
       setLoadingId(null);
     }
@@ -104,7 +104,7 @@ export function TriagePanel({ emergencyList, onRefresh }: TriagePanelProps) {
               <button
                 type="button"
                 disabled={loadingId === item.report_id}
-                onClick={() => handleTriage(item.report_id, 'verify')}
+                onClick={() => setPendingAction({ reportId: item.report_id, action: 'verify' })}
                 className="flex-1 h-[34px] bg-[#A8261D] hover:bg-[#8e1f18] text-white text-xs font-semibold rounded-[8px] transition-colors shadow-xs"
               >
                 {loadingId === item.report_id ? 'Proses…' : '✓ Verifikasi Darurat'}
@@ -112,7 +112,7 @@ export function TriagePanel({ emergencyList, onRefresh }: TriagePanelProps) {
               <button
                 type="button"
                 disabled={loadingId === item.report_id}
-                onClick={() => handleTriage(item.report_id, 'downgrade')}
+                onClick={() => setPendingAction({ reportId: item.report_id, action: 'downgrade' })}
                 className="h-[34px] px-3 bg-white hover:bg-gray-100 text-[#5F6E6A] border border-[#DCE1DC] text-xs font-medium rounded-[8px] transition-colors"
               >
                 Turunkan Reguler
@@ -121,6 +121,21 @@ export function TriagePanel({ emergencyList, onRefresh }: TriagePanelProps) {
           </div>
         ))}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(pendingAction)}
+        variant={pendingAction?.action === 'verify' ? 'danger' : 'warning'}
+        title={pendingAction?.action === 'verify' ? 'Verifikasi Kondisi Darurat' : 'Turunkan ke Prioritas Reguler'}
+        message={
+          pendingAction?.action === 'verify'
+            ? 'Konfirmasi laporan ini sebagai kondisi darurat (SLA penanganan 1–2 jam)?'
+            : 'Turunkan laporan ini ke antrean perbaikan reguler?'
+        }
+        confirmLabel={pendingAction?.action === 'verify' ? 'Ya, Verifikasi Darurat' : 'Ya, Turunkan'}
+        loading={loadingId !== null}
+        onConfirm={executeTriage}
+        onCancel={() => setPendingAction(null)}
+      />
     </div>
   );
 }

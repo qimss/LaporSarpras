@@ -2,53 +2,60 @@ import { useState } from 'react';
 import { api } from '../services/api';
 import { Report } from '../types';
 import { PhotoPreviewButton } from '../components/PhotoPreviewModal';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 
 interface ClusterTableProps {
   clusteredReports: Report[];
   onRefresh: () => void;
+  onNotify?: (msg: string, type?: 'success' | 'error' | 'warning') => void;
 }
 
-export function ClusterTable({ clusteredReports, onRefresh }: ClusterTableProps) {
+export function ClusterTable({ clusteredReports, onRefresh, onNotify }: ClusterTableProps) {
   const [updatingId, setUpdatingId] = useState<number | null>(null);
+  const [confirmState, setConfirmState] = useState<
+    | { type: 'status'; reportId: number; newStatus: string }
+    | { type: 'unlink'; childId: number }
+    | null
+  >(null);
 
-  async function handleStatusChange(reportId: number, newStatus: string) {
-    const confirmation = window.confirm(
-      `Perbarui status tiket induk dan sinkronkan secara otomatis ke seluruh laporan serupa menjadi '${newStatus}'?`
-    );
-    if (!confirmation) return;
+  async function executeConfirm() {
+    if (!confirmState) return;
 
-    setUpdatingId(reportId);
-    try {
-      const res = await api.updateReportStatus(reportId, newStatus);
-      if (res.success) {
-        alert(res.message);
-        onRefresh();
-      } else {
-        alert(res.message || 'Gagal memperbarui status.');
+    if (confirmState.type === 'status') {
+      const { reportId, newStatus } = confirmState;
+      setUpdatingId(reportId);
+      try {
+        const res = await api.updateReportStatus(reportId, newStatus);
+        if (res.success) {
+          onNotify?.(res.message || `Status kluster diperbarui menjadi '${newStatus}'.`, 'success');
+          setConfirmState(null);
+          onRefresh();
+        } else {
+          onNotify?.(res.message || 'Gagal memperbarui status.', 'error');
+        }
+      } catch (err: any) {
+        onNotify?.(err.message || 'Terjadi kesalahan server.', 'error');
+      } finally {
+        setUpdatingId(null);
       }
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan server.');
-    } finally {
-      setUpdatingId(null);
+      return;
     }
-  }
 
-  async function handleUnlink(childId: number) {
-    const confirmation = window.confirm(
-      'Pisahkan laporan ini dari kluster induk? (Laporan akan berdiri sendiri kembali).'
-    );
-    if (!confirmation) return;
-
+    const { childId } = confirmState;
+    setUpdatingId(childId);
     try {
       const res = await api.unlinkCluster(childId);
       if (res.success) {
-        alert(res.message);
+        onNotify?.(res.message || 'Laporan berhasil dipisahkan dari kluster.', 'success');
+        setConfirmState(null);
         onRefresh();
       } else {
-        alert(res.message || 'Gagal memisahkan laporan.');
+        onNotify?.(res.message || 'Gagal memisahkan laporan.', 'error');
       }
     } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan.');
+      onNotify?.(err.message || 'Terjadi kesalahan.', 'error');
+    } finally {
+      setUpdatingId(null);
     }
   }
 
@@ -120,7 +127,13 @@ export function ClusterTable({ clusteredReports, onRefresh }: ClusterTableProps)
                     <select
                       value={master.status}
                       disabled={updatingId === master.report_id}
-                      onChange={(e) => handleStatusChange(master.report_id, e.target.value)}
+                      onChange={(e) =>
+                        setConfirmState({
+                          type: 'status',
+                          reportId: master.report_id,
+                          newStatus: e.target.value,
+                        })
+                      }
                       className="h-[32px] px-2.5 bg-white border border-[#DCE1DC] rounded-[8px] text-xs font-semibold text-[#14201E] focus:outline-none focus:border-[#0F6B5C]"
                     >
                       <option value="Terkirim">Terkirim</option>
@@ -176,7 +189,7 @@ export function ClusterTable({ clusteredReports, onRefresh }: ClusterTableProps)
                           </div>
                           <button
                             type="button"
-                            onClick={() => handleUnlink(ch.report_id)}
+                            onClick={() => setConfirmState({ type: 'unlink', childId: ch.report_id })}
                             className="text-[10px] text-red-600 hover:text-red-800 font-semibold px-2 py-1 rounded hover:bg-red-50"
                             title="Pisahkan dari kluster jika pengelompokan salah (Unlink False Positive)"
                           >
@@ -192,6 +205,25 @@ export function ClusterTable({ clusteredReports, onRefresh }: ClusterTableProps)
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        variant={confirmState?.type === 'unlink' ? 'warning' : 'primary'}
+        title={
+          confirmState?.type === 'unlink'
+            ? 'Pisahkan Laporan dari Kluster'
+            : 'Sinkronisasi Status Kluster'
+        }
+        message={
+          confirmState?.type === 'unlink'
+            ? 'Pisahkan laporan ini dari kluster induk? Laporan akan berdiri sendiri kembali.'
+            : `Perbarui status tiket induk dan sinkronkan otomatis ke seluruh laporan serupa menjadi '${confirmState?.newStatus}'?`
+        }
+        confirmLabel={confirmState?.type === 'unlink' ? 'Ya, Pisahkan' : 'Ya, Perbarui Status'}
+        loading={updatingId !== null}
+        onConfirm={executeConfirm}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   );
 }

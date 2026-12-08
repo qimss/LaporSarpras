@@ -19,7 +19,11 @@ export function AdminDashboard({ onViewTracking }: AdminDashboardProps) {
   const [loading, setLoading] = useState(true);
   const [aiRunning, setAiRunning] = useState(false);
   const [error, setError] = useState('');
-  const [popup, setPopup] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
+  const [popup, setPopup] = useState<{ msg: string; type: 'success' | 'error' | 'warning' } | null>(null);
+
+  const notify = (msg: string, type: 'success' | 'error' | 'warning' = 'success') => {
+    setPopup({ msg, type });
+  };
 
   const todayFormatted = new Date().toLocaleDateString('id-ID', {
     weekday: 'long',
@@ -102,9 +106,15 @@ export function AdminDashboard({ onViewTracking }: AdminDashboardProps) {
             maxWidth: 'calc(100vw - 32px)',
             padding: '15px 22px',
             borderRadius: '14px',
-            backgroundColor: popup.type === 'success' ? '#0F6B54' : '#DC2626',
+            backgroundColor:
+              popup.type === 'success' ? '#0F6B54' : popup.type === 'warning' ? '#D97706' : '#DC2626',
             color: '#FFFFFF',
-            border: popup.type === 'success' ? '2px solid #064E3B' : '2px solid #991B1B',
+            border:
+              popup.type === 'success'
+                ? '2px solid #064E3B'
+                : popup.type === 'warning'
+                ? '2px solid #92400E'
+                : '2px solid #991B1B',
             boxShadow: '0 18px 38px -8px rgba(15, 23, 42, 0.45)',
             fontSize: '15px',
             fontWeight: 700,
@@ -320,16 +330,17 @@ export function AdminDashboard({ onViewTracking }: AdminDashboardProps) {
           ) : (
             <>
               {/* Panel Triage Bahaya Red Alert */}
-              <TriagePanel emergencyList={emergencyList} onRefresh={loadDashboardData} />
+              <TriagePanel emergencyList={emergencyList} onRefresh={loadDashboardData} onNotify={notify} />
 
               {/* Tabel Pengelompokan Kluster AI */}
-              <ClusterTable clusteredReports={clusteredReports} onRefresh={loadDashboardData} />
+              <ClusterTable clusteredReports={clusteredReports} onRefresh={loadDashboardData} onNotify={notify} />
 
               {/* Tabel Semua Laporan Raw */}
               <ReportList
                 reports={allReports}
                 onRefresh={loadDashboardData}
                 onViewTracking={onViewTracking}
+                onNotify={notify}
               />
             </>
           )}

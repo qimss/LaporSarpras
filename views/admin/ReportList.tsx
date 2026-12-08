@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../services/api';
 import { Report } from '../types';
+import { PhotoPreviewButton } from '../components/PhotoPreviewModal';
 
 interface ReportListProps {
   reports: Report[];
@@ -78,6 +79,7 @@ export function ReportList({ reports, onRefresh, onViewTracking }: ReportListPro
               <th className="p-2.5 rounded-l-[8px]">Tiket</th>
               <th className="p-2.5">Fasilitas &amp; Lokasi</th>
               <th className="p-2.5">Deskripsi</th>
+              <th className="p-2.5">Foto</th>
               <th className="p-2.5">Pelapor</th>
               <th className="p-2.5">Status</th>
               <th className="p-2.5 rounded-r-[8px] text-right">Aksi</th>
@@ -86,7 +88,7 @@ export function ReportList({ reports, onRefresh, onViewTracking }: ReportListPro
           <tbody className="divide-y divide-[#DCE1DC]/60">
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={6} className="text-center py-8 text-[#8A9692]">
+                <td colSpan={7} className="text-center py-8 text-[#8A9692]">
                   Tidak ada laporan yang sesuai dengan pencarian/filter.
                 </td>
               </tr>
@@ -102,6 +104,14 @@ export function ReportList({ reports, onRefresh, onViewTracking }: ReportListPro
                   </td>
                   <td className="p-2.5 max-w-[220px] truncate text-[#5F6E6A]">
                     {item.deskripsi_kerusakan}
+                  </td>
+                  <td className="p-2.5 whitespace-nowrap">
+                    <PhotoPreviewButton
+                      fotoUrl={item.foto_url}
+                      title={`${item.nama_fasilitas} — ${item.kode_lokasi}`}
+                      subtitle={`Tiket #${item.ticket_number}`}
+                      compact
+                    />
                   </td>
                   <td className="p-2.5 whitespace-nowrap text-[#5F6E6A]">
                     <div>{item.User?.nama_lengkap || 'Mahasiswa'}</div>

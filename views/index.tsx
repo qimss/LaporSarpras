@@ -37,6 +37,15 @@ export default function App() {
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [loginError, setLoginError] = useState<string>('');
   const [loginLoading, setLoginLoading] = useState<boolean>(false);
+  const [lockoutSeconds, setLockoutSeconds] = useState<number>(0);
+
+  useEffect(() => {
+    if (lockoutSeconds <= 0) return;
+    const interval = setInterval(() => {
+      setLockoutSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [lockoutSeconds]);
 
   const showToast = (message: string, type: 'success' | 'error' | 'warning' = 'error') => {
     setToast({ message, type });
@@ -88,6 +97,7 @@ export default function App() {
   // 3. Proses Login Terpadu
   async function handleLogin(e: FormEvent) {
     e.preventDefault();
+    if (lockoutSeconds > 0) return;
     setLoginError('');
 
     const cleanId = loginId.trim();
@@ -107,6 +117,7 @@ export default function App() {
         setUser(res.user);
         setLoginPassword('');
         setShowPassword(false);
+        setLockoutSeconds(0);
         showToast(`Selamat datang, ${res.user.nama_lengkap}!`, 'success');
 
         if (res.user.role === 'admin') {
@@ -118,8 +129,11 @@ export default function App() {
         const msg = res.message || 'NIM / Email atau kata sandi yang Anda masukkan salah. Silakan periksa kembali kata sandi Anda.';
         setLoginError(msg);
         setLoginPassword('');
+        if (res.locked && res.retryAfterSeconds) {
+          setLockoutSeconds(res.retryAfterSeconds);
+        }
         setAlertModal({
-          title: 'Kata Sandi / Kredensial Salah',
+          title: res.locked ? 'Login Terkunci Sementara' : 'Kata Sandi / Kredensial Salah',
           message: msg,
           type: 'error',
         });
@@ -521,30 +535,34 @@ export default function App() {
                   </div>
                   {loginError && (
                     <p style={{ margin: '5px 0 0', fontSize: '12.5px', color: '#DC2626', fontWeight: 700 }}>
-                      ⚠️ Kata sandi yang Anda masukkan salah.
+                      ⚠️ {loginError}
                     </p>
                   )}
                 </div>
 
                 <button
                   type="submit"
-                  disabled={loginLoading}
+                  disabled={loginLoading || lockoutSeconds > 0}
                   style={{
                     width: '100%',
                     height: '50px',
-                    backgroundColor: loginLoading ? '#64748B' : '#0F6B54',
+                    backgroundColor: loginLoading || lockoutSeconds > 0 ? '#64748B' : '#0F6B54',
                     color: '#FFFFFF',
                     fontWeight: 800,
                     fontSize: '16px',
                     border: 'none',
                     borderRadius: '12px',
                     boxShadow: '0 4px 14px rgba(15, 107, 84, 0.28)',
-                    cursor: loginLoading ? 'not-allowed' : 'pointer',
+                    cursor: loginLoading || lockoutSeconds > 0 ? 'not-allowed' : 'pointer',
                     marginTop: '4px',
                     transition: 'all 0.15s ease',
                   }}
                 >
-                  {loginLoading ? 'Memeriksa Kredensial…' : 'Masuk ke Sistem'}
+                  {lockoutSeconds > 0
+                    ? `Terkunci (${Math.floor(lockoutSeconds / 60)}:${String(lockoutSeconds % 60).padStart(2, '0')})`
+                    : loginLoading
+                    ? 'Memeriksa Kredensial…'
+                    : 'Masuk ke Sistem'}
                 </button>
               </form>
 

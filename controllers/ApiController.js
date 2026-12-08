@@ -2,6 +2,56 @@ import { User, Report, EmergencyVerification, AIAnalysisResult, ReportStatusLog 
 import aiService from '../services/aiService.js';
 import { Op } from 'sequelize';
 
+// ==========================================
+// KONFIGURASI BATAS PERCOBAAN LOGIN (RATE LIMIT)
+// ==========================================
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOGIN_LOCKOUT_MS = 5 * 60 * 1000; // 5 menit
+const loginAttemptsStore = new Map();
+
+function getLoginAttemptKey(req, identifier) {
+  const clientIp = req.ip || req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown';
+  return `${String(clientIp)}::${String(identifier).toLowerCase()}`;
+}
+
+function formatRemainingLockout(seconds) {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  if (mins > 0 && secs > 0) return `${mins} menit ${secs} detik`;
+  if (mins > 0) return `${mins} menit`;
+  return `${secs} detik`;
+}
+
+function recordFailedLoginAttempt(key) {
+  const now = Date.now();
+  const current = loginAttemptsStore.get(key) || { count: 0, lockedUntil: 0 };
+
+  if (current.lockedUntil && current.lockedUntil <= now) {
+    current.count = 0;
+    current.lockedUntil = 0;
+  }
+
+  current.count += 1;
+
+  if (current.count >= MAX_LOGIN_ATTEMPTS) {
+    current.lockedUntil = now + LOGIN_LOCKOUT_MS;
+    loginAttemptsStore.set(key, current);
+    const retryAfterSeconds = Math.ceil(LOGIN_LOCKOUT_MS / 1000);
+    return {
+      locked: true,
+      remainingAttempts: 0,
+      retryAfterSeconds,
+    };
+  }
+
+  loginAttemptsStore.set(key, current);
+  return {
+    locked: false,
+    remainingAttempts: MAX_LOGIN_ATTEMPTS - current.count,
+    retryAfterSeconds: 0,
+  };
+}
+
 function validateMeaningfulText(text, minLetters = 2) {
   if (!text || typeof text !== 'string') {
     return { valid: false, message: 'Wajib diisi.' };
@@ -49,6 +99,22 @@ export class ApiController {
         return res.status(400).json({ success: false, message: 'NIM atau Email dan kata sandi wajib diisi.' });
       }
 
+      const attemptKey = getLoginAttemptKey(req, identifier);
+      const existingAttempt = loginAttemptsStore.get(attemptKey);
+      const now = Date.now();
+
+      if (existingAttempt && existingAttempt.lockedUntil > now) {
+        const retryAfterSeconds = Math.ceil((existingAttempt.lockedUntil - now) / 1000);
+        res.set('Retry-After', String(retryAfterSeconds));
+        return res.status(429).json({
+          success: false,
+          locked: true,
+          retryAfterSeconds,
+          remainingAttempts: 0,
+          message: `Terlalu banyak percobaan login gagal. Akun dikunci sementara selama ${formatRemainingLockout(retryAfterSeconds)}.`,
+        });
+      }
+
       const user = await User.findOne({
         where: {
           [Op.or]: [
@@ -59,13 +125,48 @@ export class ApiController {
       });
 
       if (!user) {
-        return res.status(401).json({ success: false, message: 'NIM atau Email tidak terdaftar dalam sistem.' });
+        const attemptStatus = recordFailedLoginAttempt(attemptKey);
+        if (attemptStatus.locked) {
+          res.set('Retry-After', String(attemptStatus.retryAfterSeconds));
+          return res.status(429).json({
+            success: false,
+            locked: true,
+            retryAfterSeconds: attemptStatus.retryAfterSeconds,
+            remainingAttempts: 0,
+            message: `Terlalu banyak percobaan login gagal (${MAX_LOGIN_ATTEMPTS}x). Silakan coba lagi dalam ${formatRemainingLockout(attemptStatus.retryAfterSeconds)}.`,
+          });
+        }
+        return res.status(401).json({
+          success: false,
+          locked: false,
+          remainingAttempts: attemptStatus.remainingAttempts,
+          message: `NIM atau Email tidak terdaftar dalam sistem. Sisa percobaan: ${attemptStatus.remainingAttempts} kali.`,
+        });
       }
 
       // Verifikasi kata sandi murni hanya dari basis data
       if (user.password_hash !== password) {
-        return res.status(401).json({ success: false, message: 'Kata sandi salah.' });
+        const attemptStatus = recordFailedLoginAttempt(attemptKey);
+        if (attemptStatus.locked) {
+          res.set('Retry-After', String(attemptStatus.retryAfterSeconds));
+          return res.status(429).json({
+            success: false,
+            locked: true,
+            retryAfterSeconds: attemptStatus.retryAfterSeconds,
+            remainingAttempts: 0,
+            message: `Terlalu banyak percobaan kata sandi salah (${MAX_LOGIN_ATTEMPTS}x). Silakan coba lagi dalam ${formatRemainingLockout(attemptStatus.retryAfterSeconds)}.`,
+          });
+        }
+        return res.status(401).json({
+          success: false,
+          locked: false,
+          remainingAttempts: attemptStatus.remainingAttempts,
+          message: `Kata sandi salah. Sisa percobaan: ${attemptStatus.remainingAttempts} kali.`,
+        });
       }
+
+      // Reset catatan gagal jika berhasil login
+      loginAttemptsStore.delete(attemptKey);
 
       const userData = {
         user_id: user.user_id,

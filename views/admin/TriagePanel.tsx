@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../services/api';
 import { Report } from '../types';
+import { PhotoPreviewButton } from '../components/PhotoPreviewModal';
 
 interface TriagePanelProps {
   emergencyList: Report[];
@@ -84,6 +85,12 @@ export function TriagePanel({ emergencyList, onRefresh }: TriagePanelProps) {
               <div className="text-[11px] text-[#A8261D] font-medium bg-red-50 p-2 rounded-[8px] mb-2 border border-red-100">
                 🚨 {item.deskripsi_kerusakan}
               </div>
+
+              <PhotoPreviewButton
+                fotoUrl={item.foto_url}
+                title={`${item.nama_fasilitas} — ${item.kode_lokasi}`}
+                subtitle={`Tiket #${item.ticket_number}`}
+              />
 
               {(item.emergencyVerification || item.EmergencyVerification) && (
                 <div className="text-[10px] text-[#5F6E6A] space-y-0.5 mb-3">

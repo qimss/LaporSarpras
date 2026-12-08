@@ -4,7 +4,14 @@ const API_BASE = '/api';
 
 export const api = {
   // ===================== AUTH =====================
-  async login(identifier: string, password: string): Promise<{ success: boolean; user: User; message?: string }> {
+  async login(identifier: string, password: string): Promise<{
+    success: boolean;
+    user: User;
+    message?: string;
+    locked?: boolean;
+    retryAfterSeconds?: number;
+    remainingAttempts?: number;
+  }> {
     const res = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

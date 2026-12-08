@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../services/api';
 import { Report } from '../types';
+import { PhotoPreviewButton } from '../components/PhotoPreviewModal';
 
 interface ClusterTableProps {
   clusteredReports: Report[];
@@ -130,7 +131,16 @@ export function ClusterTable({ clusteredReports, onRefresh }: ClusterTableProps)
                   </div>
                 </div>
 
-                <p className="text-xs text-[#5F6E6A] mb-3">{master.deskripsi_kerusakan}</p>
+                <p className="text-xs text-[#5F6E6A] mb-2">{master.deskripsi_kerusakan}</p>
+
+                <div className="mb-3">
+                  <PhotoPreviewButton
+                    fotoUrl={master.foto_url}
+                    title={`${master.nama_fasilitas} — ${master.kode_lokasi}`}
+                    subtitle={`Tiket Induk #${master.ticket_number}`}
+                    compact
+                  />
+                </div>
 
                 {/* AI Metadata Pills */}
                 {ai && (
